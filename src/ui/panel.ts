@@ -14,7 +14,7 @@ export function toolPanel(host: HTMLElement, ctx: AppContext, title: string, sub
   const viewport = new Viewport2D(host.querySelector<HTMLElement>('.canvas-wrap')!);
   const toolbar = host.querySelector('.graph-toolbar')!;
   toolbar.append(button('Görünümü sıfırla',() => viewport.reset()));
-  const hint = document.createElement('span'); hint.textContent = 'Tekerlek: yakınlaştır · Sürükle: taşı'; toolbar.append(hint);
+  const hint = document.createElement('span'); hint.textContent = 'Tekerlek / iki parmak: yakınlaştır · Sürükle: taşı · Shift+tekerlek: yalnız x'; toolbar.append(hint);
   const offTheme = ctx.onThemeChange(() => viewport.refreshTheme());
   return {panel,result,viewport,toolbar,destroy:() => { offTheme(); viewport.destroy(); }};
 }

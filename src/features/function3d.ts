@@ -52,8 +52,11 @@ export function surfaceGeometry(samples: SurfaceSamples): THREE.BufferGeometry {
       const lower = Math.floor(index);
       return heights[lower]! + (heights[Math.ceil(index)]! - heights[lower]!) * (index - lower);
     };
-    const min = quantile(0.02);
-    const max = quantile(0.98);
+    // Clip a tail only when it is an outlier (a pole): longer than half the central 96% band.
+    // Ordinary tails, like the bottom of a paraboloid or a saddle's corners, are kept intact.
+    const low = quantile(0.02), high = quantile(0.98), band = high - low;
+    const min = low - heights[0]! > 0.5 * band ? low : heights[0]!;
+    const max = heights.at(-1)! - high > 0.5 * band ? high : heights.at(-1)!;
     for (let index = 2; index < compact.length; index += 3) {
       const z = compact[index]!;
       compact[index] = Math.max(min, Math.min(max, z));
@@ -75,6 +78,21 @@ export function surfaceGeometry(samples: SurfaceSamples): THREE.BufferGeometry {
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   return geometry;
+}
+
+/** Grid size per axis: 81 for ordinary ranges, denser for wide ones so periodic surfaces do not alias. */
+export function surfaceResolution(span: number): number {
+  return Math.max(81, Math.min(201, Math.round(span) + 1));
+}
+
+/**
+ * Display stretch for z, like GeoGebra's automatic axis ratio: surfaces whose height is
+ * under a quarter or over 1.5× their width are scaled into that band; others stay 1:1:1.
+ */
+export function verticalScale(width: number, height: number): number {
+  if (!(width > 0) || !(height > 0) || !Number.isFinite(width / height)) return 1;
+  const ratio = height / width, target = Math.max(0.25, Math.min(1.5, ratio));
+  return target === ratio ? 1 : target / ratio;
 }
 
 export const function3d: Feature = {
@@ -101,11 +119,12 @@ export const function3d: Feature = {
     <label>Aralık bitişi (x ve y)<input name="hi" type="text"></label><button type="submit">Yüzeyi çiz</button></form>
     <p class="function3d-error" role="alert"></p><p class="function3d-status" aria-live="polite"></p>
     <button class="function3d-wire" type="button" aria-pressed="false">Tel örgü</button>
+    <button class="function3d-ratio" type="button" aria-pressed="true" title="Yüzey çok basık ya da çok sivriyse z eksenini okunur oranda ölçekler">Otomatik z oranı</button>
     <button class="function3d-fit" type="button">Görünüme sığdır</button>
     <p>Yükseklik arttıkça renk maviden sarıya döner. Trigonometrik açılar radyandır.</p>
     <p>Örnekler · (x^2-y^2)/4, sin(x)*cos(y), sqrt(9-x^2-y^2)</p>
     <p>Tanımsız örnekler yüzeyden çıkarılır. Sonlu örnekleme çok dar özellikleri ve örnekler arasındaki süreksizlikleri kaçırabilir.</p>
-    <p>Sürükle ile döndür · Tekerlek ile yakınlaştır · Sağ tuşla taşı</p></aside>`;
+    <p>Sürükle: döndür · Hızlı bırak: kendiliğinden döner, dokununca durur · Tekerlek / iki parmak: yakınlaştır · Sağ tuş / iki parmak: taşı · Yüzeye dokun: noktanın (x, y, z) değeri · Ok tuşları, + / − ve boşluk da çalışır.</p></aside>`;
     host.append(root);
     const scene = new Scene3D(root.querySelector<HTMLElement>('.function3d-view')!, ctx.theme);
     const form = root.querySelector('form')!;
@@ -115,6 +134,19 @@ export const function3d: Feature = {
     const error = root.querySelector<HTMLElement>('.function3d-error')!;
     const status = root.querySelector<HTMLElement>('.function3d-status')!;
     const wireButton = root.querySelector<HTMLButtonElement>('.function3d-wire')!;
+    const ratioButton = root.querySelector<HTMLButtonElement>('.function3d-ratio')!;
+    let autoRatio = true;
+    let last: { text: string; start: number; end: number } | undefined;
+    let evaluate: ((x: number, y: number) => number) | undefined;
+    let surfaceGroup: THREE.Group | undefined;
+    const format = (value: number) => value.toLocaleString('tr-TR', { maximumSignificantDigits: 5 });
+    // Tap readout: x and y come from the hit, z is evaluated exactly rather than interpolated.
+    scene.setPicker(hit => {
+      if (!evaluate || !surfaceGroup) return null;
+      const local = surfaceGroup.worldToLocal(hit.point.clone());
+      const z = evaluate(local.x, local.y);
+      return Number.isFinite(z) ? `(${format(local.x)}; ${format(local.y)}; ${format(z)})` : null;
+    });
     const events = new AbortController();
     let wire: THREE.Mesh | undefined;
     let showWire = false;
@@ -126,7 +158,8 @@ export const function3d: Feature = {
       if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
         error.textContent = 'Başlangıç, bitişten küçük ve sonlu olmalı.'; return false;
       }
-      const samples = sampleSurface(compiled.fn, start, end, 81);
+      const resolution = surfaceResolution(end - start);
+      const samples = sampleSurface(compiled.fn, start, end, resolution);
       if (samples.grid.some((row, i) => row.some((point, j) => samples.mask[i]![j] &&
         point.some(value => !Number.isFinite(Math.fround(value)))))) {
         error.textContent = 'Yüzey değerleri grafik donanımının sayı aralığını aşıyor. İfadeyi veya aralığı küçült.';
@@ -135,6 +168,7 @@ export const function3d: Feature = {
       const geometry = surfaceGeometry(samples);
       const triangles = geometry.index!.count / 3;
       for (const child of [...scene.content.children]) disposeObject(child);
+      scene.clearPick();
       const group = new THREE.Group();
       const surface = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
         vertexColors: true, side: THREE.DoubleSide, roughness: 0.72,
@@ -144,15 +178,20 @@ export const function3d: Feature = {
       wire.visible = showWire;
       group.add(surface, wire);
       scene.content.add(group);
-      bounds = geometry.boundingBox!.clone();
-      if (bounds.isEmpty()) bounds.set(new THREE.Vector3(start, start, 0), new THREE.Vector3(end, end, 0));
+      const real = geometry.boundingBox!.clone();
+      if (real.isEmpty()) real.set(new THREE.Vector3(start, start, 0), new THREE.Vector3(end, end, 0));
+      const zScale = autoRatio ? verticalScale(end - start, real.max.z - real.min.z) : 1;
+      group.scale.z = zScale;
+      bounds = real.clone();
+      bounds.min.z *= zScale; bounds.max.z *= zScale;
       scene.fit(bounds);
+      evaluate = compiled.fn; surfaceGroup = group; last = { text, start, end };
       error.textContent = '';
-      status.textContent = triangles ? `${triangles.toLocaleString('tr-TR')} üçgen · 81 × 81 örnek` : 'Bu aralıkta çizilebilir yüzey yok.';
+      status.textContent = triangles ? `${triangles.toLocaleString('tr-TR')} üçgen · ${resolution} × ${resolution} örnek` : 'Bu aralıkta çizilebilir yüzey yok.';
       if (triangles) {
-        const format = (value: number) => value.toLocaleString('tr-TR', { maximumSignificantDigits: 5 });
-        status.textContent += ` · z aralığı [${format(bounds.min.z)}, ${format(bounds.max.z)}]`;
+        status.textContent += ` · z aralığı [${format(real.min.z)}, ${format(real.max.z)}]`;
         if (geometry.userData.clipped) status.textContent += ' · görünüm kırpıldı';
+        if (zScale !== 1) status.textContent += ` · z ekseni ×${format(zScale)} ölçekli`;
       }
       return true;
     };
@@ -188,6 +227,12 @@ export const function3d: Feature = {
       wireButton.setAttribute('aria-pressed', String(showWire));
       if (wire) wire.visible = showWire;
       scene.invalidate();
+    }, { signal: events.signal });
+    ratioButton.addEventListener('click', () => {
+      autoRatio = !autoRatio;
+      ratioButton.setAttribute('aria-pressed', String(autoRatio));
+      ratioButton.textContent = autoRatio ? 'Otomatik z oranı' : 'Eşit ölçek 1:1:1';
+      if (last) draw(last.text, last.start, last.end);
     }, { signal: events.signal });
     root.querySelector('.function3d-fit')!.addEventListener('click', () => scene.fit(bounds), { signal: events.signal });
     root.dataset.theme = ctx.theme;

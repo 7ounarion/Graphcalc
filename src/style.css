@@ -170,5 +170,10 @@ button,select,input:not([type=range]):not([type=checkbox]):not([type=radio]) { m
 @media(max-width:640px) {
   .canvas-wrap { min-height:360px; }
   .graph-card { height:auto; min-height:490px; }
-  .workspace .det3d-page,.workspace .function3d-page { grid-template-columns:minmax(0,1fr); height:auto; }
+  /* flex:none: as a flex child the page would shrink and trap the panel in a tiny inner scroll box. */
+  .workspace .det3d-page,.workspace .function3d-page { grid-template-columns:minmax(0,1fr); height:auto; flex:none; }
 }
+.scene3d-tools { position:absolute; top:10px; left:10px; right:10px; display:flex; flex-wrap:wrap; gap:5px; pointer-events:none; z-index:1; }
+.scene3d-tools button { pointer-events:auto; font-size:11px; padding:6px 9px; min-width:34px; background:color-mix(in srgb,var(--surface) 88%,transparent); backdrop-filter:blur(4px); }
+.scene3d-tools button[aria-pressed=true] { color:var(--teal); border-color:var(--teal); background:color-mix(in srgb,var(--accent-bg) 92%,transparent); }
+@media(max-width:640px) { .scene3d-tools button { font-size:12px; padding:8px 10px; min-height:34px; } }

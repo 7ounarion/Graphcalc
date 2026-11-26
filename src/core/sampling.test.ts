@@ -75,3 +75,27 @@ it('rejects invalid sampling bounds and counts', () => {
     expect(() => sampleSurface(x => x,lo!,hi!,n!)).toThrow();
   }
 });
+it('refine extends tan branches up to the off-screen pole on both sides', () => {
+  const paths = sampleCurve(Math.tan,-100,100,1201,{refine:true});
+  const poles = Math.round(200/Math.PI);
+  expect(paths.length).toBeGreaterThanOrEqual(poles);
+  // Every inner branch now reaches far beyond any sensible view on both ends.
+  for (const path of paths.slice(1,-1)) {
+    expect(Math.abs(path[0]![1])).toBeGreaterThan(1e3);
+    expect(Math.abs(path.at(-1)![1])).toBeGreaterThan(1e3);
+    expect(Math.sign(path[0]![1])).toBe(-1); expect(Math.sign(path.at(-1)![1])).toBe(1);
+  }
+});
+it('refine closes domain gaps so sqrt(9-x^2) touches the x axis', () => {
+  const result = compile('sqrt(9-x^2)',['x']); if (!result.ok) throw new Error(result.error);
+  const paths = sampleCurve(result.fn,-100,100,1201,{refine:true});
+  expect(paths).toHaveLength(1);
+  expect(paths[0]![0]![0]).toBeCloseTo(-3,6); expect(paths[0]!.at(-1)![0]).toBeCloseTo(3,6);
+  expect(paths[0]![0]![1]).toBeLessThan(1e-2);
+});
+it('refine keeps 1/x branches apart and grows toward the pole', () => {
+  const paths = sampleCurve(x => 1/x,-1,1,100,{refine:true});
+  expect(paths).toHaveLength(2);
+  expect(paths[0]!.at(-1)![1]).toBeLessThan(-1e6); expect(paths[1]![0]![1]).toBeGreaterThan(1e6);
+  expect(paths[0]!.every(([x]) => x < 0) && paths[1]!.every(([x]) => x > 0)).toBe(true);
+});

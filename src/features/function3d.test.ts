@@ -61,3 +61,25 @@ describe('3D yüzey geometrisi', () => {
     }
   });
 });
+
+describe('otomatik z oranı ve çözünürlük', async () => {
+  const { surfaceResolution, verticalScale } = await import('./function3d');
+  it('yalnız çok basık ya da çok sivri yüzeyi ölçekler', () => {
+    expect(verticalScale(10, 5)).toBe(1);
+    expect(verticalScale(200, 2) * 2 / 200).toBeCloseTo(0.25);
+    expect(verticalScale(200, 20000) * 20000 / 200).toBeCloseTo(1.5);
+    expect(verticalScale(10, 0)).toBe(1);
+  });
+  it('geniş aralıkta örnek sayısını artırır', () => {
+    expect(surfaceResolution(10)).toBe(81);
+    expect(surfaceResolution(150)).toBe(151);
+    expect(surfaceResolution(1e6)).toBe(201);
+  });
+  it('parabolün tabanını ve eyerin köşelerini kırpmaz', () => {
+    for (const fn of [(x: number, y: number) => x * x + y * y, (x: number, y: number) => (x * x - y * y) / 4]) {
+      const geometry = surfaceGeometry(sampleSurface(fn, -5, 5, 41));
+      expect(geometry.userData.clipped).toBe(false);
+      geometry.dispose();
+    }
+  });
+});

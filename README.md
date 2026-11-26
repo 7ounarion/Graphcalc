@@ -1,6 +1,6 @@
 # GraphCalc
 
-GraphCalc, ESOGÜ Matematik-Bilgisayar derslerindeki determinant, dönüşüm ve konik konularını görselleştirmek için yazdığım, Türkçe bir analitik geometri uygulamasıdır. Sürüm: 2.0.0.
+GraphCalc, ESOGÜ Matematik-Bilgisayar derslerindeki determinant, dönüşüm ve konik konularını görselleştirmek için yazdığım, Türkçe bir analitik geometri uygulamasıdır. Sürüm: 2.1.0.
 
 ## Kullanım
 
@@ -13,7 +13,8 @@ GraphCalc, ESOGÜ Matematik-Bilgisayar derslerindeki determinant, dönüşüm ve
 - 2D ve 3D determinant: kesirlerle kesin hesap, alan, hacim ve yönelim; 2D dönüşüm animasyonu.
 - Nokta ve üçgen üzerinde merkezli dönme, öteleme ve işlem sırası karşılaştırması.
 - Çember, elips, parabol ve hiperbol; odak, doğrultman ve asimptotlar.
-- `y=f(x)` eğrileri ve `z=f(x,y)` yüzeyleri; döndürme, yakınlaştırma ve tel örgü görünümü.
+- `y=f(x)` eğrileri: geniş aralıklarda (ör. −100…100) okunur kadraj, yakınlaştıkça ekrana göre yeniden örnekleme, kutuplara ve tanım sınırlarına kadar uzanan dallar.
+- `z=f(x,y)` yüzeyleri: fırlatınca dokunana kadar süren dönme, xy/xz/yz/3B görünüm geçişleri, yüzeye dokunarak (x, y, z) okuma, otomatik z oranı ve tel örgü.
 - Formüllü konu anlatımları ve çözümlü sekiz soru.
 - Açık/koyu tema, `.graphcalc` dosyalarıyla kaydetme/açma ve bağlantıyla paylaşma.
 
@@ -27,7 +28,11 @@ Sayısal alanlarda `90`, `-45`, `1/3`, `0,5` veya `1e3` kullanılabilir. Enter v
 
 Fonksiyonlarda ondalık ayıracı nokta, çarpma `*`, üs `^` veya `**` ile yazılır: `0.5*sin(x)`, `x^2`. `log` doğal logaritmadır. `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sqrt`, `exp`, `log`, `log10`, `sinh`, `cosh`, `tanh`, `abs`, `pi` ve `e` desteklenir.
 
-Grafiği sürükleyerek 2D görünümü taşıyabilir, 3D bakış açısını değiştirebilirsin. Tekerlek yakınlaştırır; 2D'de çift tıklama görünümü sıfırlar. **Görünüme sığdır** çizimi kadraja alır.
+Grafiği sürükleyerek 2D görünümü taşıyabilir, 3D bakış açısını değiştirebilirsin. Tekerlek veya dokunmatik ekranda iki parmak yakınlaştırır; 2D'de Shift+tekerlek yalnız x eksenini ölçekler, çift tıklama görünümü sıfırlar. **Görünüme sığdır** çizimi kadraja alır.
+
+3D sahnede sürükleyip hızlıca bırakırsan sahne aynı yönde dönmeye devam eder; tekrar dokununca durur. Sahnenin üstündeki düğmeler dönmeyi açar/kapatır, hazır bakış açılarına geçer ve ızgarayı gizler. Odak sahnedeyken ok tuşları döndürür (Shift ile büyük adım), `+`/`−` yakınlaştırır, boşluk dönmeyi açıp kapatır. Fonksiyon yüzeyinde bir noktaya dokunmak o noktanın koordinatlarını gösterir; `z` değeri örneklemeden değil, ifadeden tam hesaplanır.
+
+Yüzey çok basık ya da çok sivriyse z ekseni okunur orana ölçeklenir ve durum satırında yazar; **Otomatik z oranı** düğmesiyle 1:1:1 ölçeğe geçilebilir.
 
 | Kısayol | İşlev |
 | --- | --- |
